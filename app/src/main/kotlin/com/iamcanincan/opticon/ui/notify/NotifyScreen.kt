@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -29,10 +29,12 @@ import com.iamcanincan.opticon.R
 import com.iamcanincan.opticon.ui.CommandRow
 import com.iamcanincan.opticon.ui.EffectShowcaseCard
 import com.iamcanincan.opticon.ui.FeatureInfoCard
+import com.iamcanincan.opticon.ui.GroupGap
 import com.iamcanincan.opticon.ui.GroupTitle
 import com.iamcanincan.opticon.ui.OpticonCard
 import com.iamcanincan.opticon.ui.SampleTile
 import com.iamcanincan.opticon.ui.ScreenList
+import com.iamcanincan.opticon.ui.groupRowShape
 
 /**
  * 「单色通知」页。
@@ -48,7 +50,6 @@ fun NotifyScreen(onNotify: (String) -> Unit) {
         item {
             FeatureInfoCard(
                 icon = Icons.Default.Notifications,
-                title = stringResource(R.string.notify_switch_title),
                 body = stringResource(R.string.notify_switch_body),
             )
         }
@@ -57,13 +58,12 @@ fun NotifyScreen(onNotify: (String) -> Unit) {
 
         item { NotifyEffectCard() }
 
-        item { GroupTitle(stringResource(R.string.section_scope)) }
-
-        item { ScopeCard() }
-
-        item { GroupTitle(stringResource(R.string.section_verify)) }
-
-        item { VerifyCard(onNotify) }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(GroupGap)) {
+                ScopeCard(shape = groupRowShape(0, 2))
+                VerifyCard(onNotify = onNotify, shape = groupRowShape(1, 2))
+            }
+        }
     }
 }
 
@@ -156,25 +156,16 @@ private fun IconBadge(
     }
 }
 
-/**
- * 本页的「说明卡」：图标底板 + 标题 + 一句说明，整张卡只是解释、不能点。
- *
- * 2026-10-26 统一整齐：内边距与其它页的 `OpticonCard` 对齐（卡片本身 0dp、内容 16dp，
- * 避免 16+16 的双层缩进）；底板 40dp、标题 titleMedium 默认字重，与共享 `IconTile` 同尺寸。
- * 本页仍保留自己的 drawable 图标（语义是可选项，不是通用图标）。
- */
 @Composable
 private fun InfoCard(
     @DrawableRes icon: Int,
     title: String,
     description: String,
+    shape: Shape,
     footer: (@Composable () -> Unit)? = null,
 ) {
-    OpticonCard(padding = 0.dp) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.Top
-        ) {
+    OpticonCard(shape = shape) {
+        Row(verticalAlignment = Alignment.Top) {
             IconBadge(
                 icon = icon,
                 selected = false,
@@ -191,31 +182,33 @@ private fun InfoCard(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                if (footer != null) {
-                    Spacer(Modifier.height(12.dp))
-                    footer()
-                }
             }
+        }
+        if (footer != null) {
+            Spacer(Modifier.height(12.dp))
+            footer()
         }
     }
 }
 
 @Composable
-private fun ScopeCard() {
+private fun ScopeCard(shape: Shape) {
     InfoCard(
         icon = R.drawable.ic_scope,
         title = stringResource(R.string.notify_scope_title),
         description = stringResource(R.string.notify_scope_body),
+        shape = shape,
     )
 }
 
 /** 怎么确认它真的生效了 —— 通知栏看不出差异时，日志是唯一可靠的判据。 */
 @Composable
-private fun VerifyCard(onNotify: (String) -> Unit) {
+private fun VerifyCard(onNotify: (String) -> Unit, shape: Shape) {
     InfoCard(
         icon = R.drawable.ic_verify,
         title = stringResource(R.string.notify_verify_title),
-        description = stringResource(R.string.notify_verify_body)
+        description = stringResource(R.string.notify_verify_body),
+        shape = shape,
     ) {
         CommandRow(command = stringResource(R.string.verify_logcat), onNotify = onNotify)
     }

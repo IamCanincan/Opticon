@@ -1,14 +1,17 @@
 package com.iamcanincan.opticon.circle
 
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorFilter
+import android.graphics.Matrix
 import android.graphics.PixelFormat
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
+import android.graphics.Shader
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
@@ -32,6 +35,7 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 class RenderCache {
   var bitmap: Bitmap? = null
+  var edgeFill: Int = Color.TRANSPARENT
   var canvas: Canvas? = null
   var holes: Bitmap? = null
   var w = 0
@@ -196,6 +200,8 @@ private class BareForeground(
     Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT) }
 
   private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+  private val bleedPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+  private val bleedMatrix = Matrix()
 
   init {
     // 源图标自己 invalidate（会动的图标、状态变化）时把缓存作废，否则会冻在第一帧。
@@ -260,33 +266,29 @@ private class BareForeground(
   private fun drawInner(canvas: Canvas) {
     val view = visibleRect()
     if (view.isEmpty) return
-    drawFilled(canvas, view)
-    // 外圈 1/6 安全环填实（2026-11-18 parsec 桌面马赛克）：drawFilled 只贴里圈 view，
-    // 外圈若留透明，桌面把这张画进它**复用的位图池**时，上一张的像素会从外圈透出来成角部
-    // 噪点（真机 flatten 输入 trans%=3、四角 ffffff00/ff000001；好的纯色图标 trans%=0）。
-    // 用里圈渲染出的边缘色（图标自己的颜色，不是另垫底盘，守 2026-11-13「不要底盘」）整张
-    // 铺实再重贴里圈，交出去的位图外圈就没有透明像素。外圈在屏幕上被桌面遮罩裁掉，只影响
-    // 落库那张全幅位图。alpha<255（淡入淡出）时不填，保持透明。
-    // ⚠ 铺完必须把**封闭镂空**用 DST_OUT 掩码抠回透明（2026-11-19 主人：「outlook 的查看日历
-    //   为什么变成了蓝色的一整块」）：那张矢量五个反绕圆点在渲染里是 α0，blit 不覆盖底下像素，
-    //   整张铺色会把洞垫成实色 → 圆点消失、整块蓝。掩码 = 渲染的 α0 格（随渲染缓存）。
-    // ⚠ 也不能省掉铺色改成只 clipOutRect 铺外圈（同日第二版，已否）：那样 view 内的半透明像素
-    //   会叠在桌面**复用位图池的上一张残影**上（真机 pixdiff：audioplayer 60% 格随池漂、
-    //   大半透明图标被白残影染成白整块）。铺 edge 色才是确定的合成底。
-    if (alpha == 255) {
-      val b = cache.bitmap
-      if (b != null && !b.isRecycled) {
-        val px = IntArray(1)
-        b.getPixels(px, 0, 1, 0, 0, 1, 1)
-        val edge = px[0]
-        if ((edge ushr 24) == 255) {
-          canvas.drawColor(edge)
-          drawFilled(canvas, view)
-          val m = cache.holes
-          if (m != null && !m.isRecycled) canvas.drawBitmap(m, null, view, holePaint)
-        }
-      }
+    val renderCache = cache
+    val bitmap = renderedBitmap(view, renderCache)
+    val edgeFill = renderCache.edgeFill
+    if (alpha != 255 || edgeFill ushr 24 != 255) {
+      canvas.drawBitmap(bitmap, null, view, if (forceExtend) bitmapPaint else null)
+      return
     }
+
+    bleedMatrix.setScale(view.width().toFloat() / bitmap.width, view.height().toFloat() / bitmap.height)
+    bleedMatrix.postTranslate(view.left.toFloat(), view.top.toFloat())
+    val shader = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+    shader.setLocalMatrix(bleedMatrix)
+
+    bleedPaint.color = edgeFill
+    canvas.drawRect(bounds, bleedPaint)
+    bleedPaint.shader = shader
+    try {
+      canvas.drawRect(bounds, bleedPaint)
+    } finally {
+      bleedPaint.shader = null
+    }
+    val holes = renderCache.holes
+    if (holes != null && !holes.isRecycled) canvas.drawBitmap(holes, null, view, holePaint)
   }
 
   /**
@@ -296,18 +298,16 @@ private class BareForeground(
    * 透明底上，屏幕上是**一条半透明的缝**（2026-11-13 主人：「接缝有点大」）。第二遍把图标
    * 叠在延伸色上，边缘与底色正常混合，缝就没了。
    */
-  private fun drawFilled(canvas: Canvas, view: Rect) {
+  private fun renderedBitmap(view: Rect, c: RenderCache): Bitmap {
     var stage = "f0"
     try {
       val w = view.width()
       val h = view.height()
-      if (w <= 0 || h <= 0) return
       // 渲染尺寸吸附到档位：动画里大部分帧落同一档，只 blit 缓存
       // Repair and extend round artwork on the same grid at Settings and launcher icon sizes.
       val roundGrid = forceExtend && w == h
       val rw = legacyRenderSize(w, roundGrid)
       val rh = legacyRenderSize(h, roundGrid)
-      val c = cache
       stage = "f1"
       // ⚠ 必须用局部引用：渲染期间回调可能（合法地）reset 掉共享缓存，
       //   这时 c.bitmap 已经是 null，但它**不影响**我们手里这张。
@@ -322,9 +322,9 @@ private class BareForeground(
         c.alpha = alpha
         stage = "f2"
         renderInto(bitmap, layer, rw, rh)
+        c.edgeFill = bitmap.getPixel(0, 0)
       }
-      stage = "f3"
-      canvas.drawBitmap(bitmap, null, view, if (forceExtend) bitmapPaint else null)
+      return bitmap
     } catch (t: Throwable) {
       Log.w(TAG, "前景阶段: " + stage, t)
       throw t

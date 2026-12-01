@@ -1,14 +1,15 @@
 package com.iamcanincan.opticon.ui.about
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Lock
@@ -19,19 +20,20 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.iamcanincan.opticon.BuildConfig
 import com.iamcanincan.opticon.R
+import com.iamcanincan.opticon.ui.ButtonGap
+import com.iamcanincan.opticon.ui.GroupGap
 import com.iamcanincan.opticon.ui.GroupTitle
 import com.iamcanincan.opticon.ui.IconTile
 import com.iamcanincan.opticon.ui.NoteList
@@ -39,6 +41,7 @@ import com.iamcanincan.opticon.ui.OpticonCard
 import com.iamcanincan.opticon.ui.OpticonMark
 import com.iamcanincan.opticon.ui.RepoUrl
 import com.iamcanincan.opticon.ui.ScreenList
+import com.iamcanincan.opticon.ui.groupRowShape
 import com.iamcanincan.opticon.ui.openExternalUrl
 import com.iamcanincan.opticon.update.UpdateChecker
 
@@ -57,49 +60,21 @@ internal fun AboutScreen(state: UpdateState, onCheck: () -> Unit, onNotify: (Str
   val open: (String) -> Unit = { url ->
     if (!openExternalUrl(uriHandler, url)) onNotify(openFailed)
   }
-  ScreenList { aboutItems(state, onCheck, onNotify, open) }
-}
-
-/**
- * 「关于」这一组的内容：版本卡、功能范围、检查更新、隐私。
- *
- * 抽成 [LazyListScope] 扩展是历史原因（它一度并进过「设置」页末尾）；
- * 现在由二级页 [AboutScreen] 独自使用，按顺序铺开即可。
- *
- * ⚠ 更新状态与检查动作都由外壳传进来（见 [UpdateState] 上的说明）—— 这页会被销毁。
- *   [onNotify] 同理：Snackbar 的作用域在外壳，这页只负责在跳转失败时把话递上去。
- */
-internal fun LazyListScope.aboutItems(
-  state: UpdateState,
-  onCheck: () -> Unit,
-  onNotify: (String) -> Unit,
-  open: (String) -> Unit,
-) {
-  // 品牌卡先行：先给身份与版本，再给更新与隐私。
-  item { AboutCard(onOpen = open) }
-
-  item { GroupTitle(stringResource(R.string.section_range)) }
-
-  item {
-    NoteList(
-      listOf(
-        R.string.range_crop,
-        R.string.range_mono,
-        R.string.range_notify,
-        R.string.range_scope,
-      )
-    )
+  ScreenList {
+    item {
+      Column(verticalArrangement = Arrangement.spacedBy(GroupGap)) {
+        AboutCard(onOpen = open, shape = groupRowShape(0, 2))
+        UpdateCard(state, onCheck, onOpenPage = open, shape = groupRowShape(1, 2))
+      }
+    }
+    item {
+      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        GroupTitle(stringResource(R.string.section_range))
+        NoteList(listOf(R.string.range_crop, R.string.range_mono, R.string.range_notify, R.string.range_scope))
+      }
+    }
+    item { PrivacyCard() }
   }
-
-  item {
-    UpdateCard(
-      state = state,
-      onCheck = onCheck,
-      onOpenPage = open,
-    )
-  }
-
-  item { PrivacyCard() }
 }
 
 
@@ -114,7 +89,7 @@ internal fun LazyListScope.aboutItems(
 private fun PrivacyCard() {
   val scheme = MaterialTheme.colorScheme
   OpticonCard {
-    Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.Top) {
+    Row(verticalAlignment = Alignment.Top) {
       IconTile(
         icon = Icons.Default.Lock,
         // 中性底板：琥珀（tertiary）留给"要动手、有代价"的运维操作，
@@ -141,7 +116,7 @@ private fun PrivacyCard() {
 }
 
 /**
- * 关于：身份（图标 + App 名 + 版本）+ 说明 + 跳转 GitHub 的按钮。
+ * 关于：身份（图标 + App 名 + 版本）和 GitHub 入口。
  *
  * ⚠ **App 名必须写在这里**：这一页是二级页，顶栏标题是「关于」、品牌标记也被返回箭头让位，
  *   整页没有一处会说出应用叫什么。以前那句"顶栏已经有它了"对二级页不成立。
@@ -150,39 +125,23 @@ private fun PrivacyCard() {
  *   失败要能弹提示，而这页自己没有 Snackbar 的作用域（那是外壳的）。
  */
 @Composable
-private fun AboutCard(onOpen: (String) -> Unit) {
-  // 比普通卡多留一点内边距：整块是居中的身份区，贴边会显得挤。
-  OpticonCard(padding = 24.dp) {
-    Column(
-      modifier = Modifier.fillMaxWidth(),
-      horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-      // 与顶栏、桌面同一个标记（[OpticonMark]）：圆底主题色 + 单色层字形。
-      OpticonMark(size = 64.dp)
-
-      Spacer(modifier = Modifier.height(14.dp))
-      Text(
-        text = stringResource(R.string.app_name),
-        style = MaterialTheme.typography.headlineSmall,
-        color = MaterialTheme.colorScheme.onSurface,
-      )
-      Spacer(modifier = Modifier.height(4.dp))
-      Text(
-        text = stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-      Spacer(modifier = Modifier.height(10.dp))
-      Text(
-        text = stringResource(R.string.about_body),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-      )
-
-      Spacer(modifier = Modifier.height(18.dp))
-      // 容器色（tonal）而不是实心主色：这一页的主操作是上面「检查更新」那一个，
-      // 两个都用实心主色的话，"哪个是重点"在屏幕上读不出来。
+private fun AboutCard(onOpen: (String) -> Unit, shape: Shape) {
+  OpticonCard(shape = shape) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        OpticonMark(size = 48.dp)
+        Column {
+          Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
+          Text(
+            text = stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+      }
       FilledTonalButton(
         onClick = { onOpen(RepoUrl) },
         modifier = Modifier.fillMaxWidth(),
@@ -246,8 +205,9 @@ private fun UpdateCard(
   state: UpdateState,
   onCheck: () -> Unit,
   onOpenPage: (String) -> Unit,
+  shape: Shape,
 ) {
-  OpticonCard {
+  OpticonCard(shape = shape) {
     Column {
       Row(verticalAlignment = Alignment.CenterVertically) {
         IconTile(
@@ -279,15 +239,13 @@ private fun UpdateCard(
 
       Spacer(modifier = Modifier.height(16.dp))
       val url = done?.url
-      Row(verticalAlignment = Alignment.CenterVertically) {
+      Column(verticalArrangement = Arrangement.spacedBy(ButtonGap)) {
         val checking = state is UpdateState.Checking
-        // 单按钮时填满（与 AboutCard 一致）；有「打开发布页」时主按钮按 weight 占满剩余宽度。
         Button(
           onClick = onCheck,
           enabled = !checking,
-          modifier =
-            if (url == null) Modifier.fillMaxWidth() else Modifier.weight(1f),
-          shape = MaterialTheme.shapes.large,
+          modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+          shape = if (url == null) MaterialTheme.shapes.large else groupRowShape(0, 2),
         ) {
           if (checking) {
             CircularProgressIndicator(
@@ -304,8 +262,11 @@ private fun UpdateCard(
           )
         }
         if (url != null) {
-          Spacer(modifier = Modifier.width(10.dp))
-          OutlinedButton(onClick = { onOpenPage(url) }, shape = MaterialTheme.shapes.large) {
+          FilledTonalButton(
+            onClick = { onOpenPage(url) },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            shape = groupRowShape(1, 2),
+          ) {
             Text(text = stringResource(R.string.update_go_download))
           }
         }

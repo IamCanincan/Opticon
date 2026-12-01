@@ -1,35 +1,28 @@
 package com.iamcanincan.opticon.ui.stats
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.iamcanincan.opticon.R
-import com.iamcanincan.opticon.ui.GroupTitle
+import com.iamcanincan.opticon.ui.GroupGap
 import com.iamcanincan.opticon.ui.OpticonCard
-import com.iamcanincan.opticon.ui.PageRole
 import com.iamcanincan.opticon.ui.ScreenList
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import com.iamcanincan.opticon.ui.ScreenNote
+import com.iamcanincan.opticon.ui.groupRowShape
+import com.iamcanincan.opticon.ui.timeHm
+import java.text.NumberFormat
 
 /**
  * 「统计」页：**三个数字**，只回答一个问题 —— 它到底在这台机器上干没干活。
@@ -48,65 +41,31 @@ fun StatsScreen() {
   val rev = StatsStore.revision.intValue
   val (snapshot, at) = remember(rev) { StatsStore.load(context) }
   val byFeature = remember(snapshot) { totalsByFeature(snapshot) }
-  val grand = byFeature.values.sum()
+  val numberFormat = NumberFormat.getIntegerInstance()
 
   ScreenList {
-    item { PageRole(stringResource(R.string.stats_role)) }
-
     item {
-      OpticonCard {
-        Text(
-          text = stringResource(R.string.stats_title),
-          style = MaterialTheme.typography.titleMedium,
-          fontWeight = FontWeight.SemiBold,
-        )
-        Text(
-          text = if (at == 0L) stringResource(R.string.stats_empty)
-          else stringResource(R.string.stats_at, timeText(at)),
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.padding(top = 2.dp),
-        )
-        Spacer(modifier = Modifier.height(14.dp))
-        FEATURES.forEachIndexed { i, (key, labelRes) ->
-          if (i > 0) Spacer(modifier = Modifier.height(12.dp))
-          CountRow(
-            label = stringResource(labelRes),
-            count = byFeature[key] ?: 0,
-            color = featureColor(i),
-          )
+      Column(verticalArrangement = Arrangement.spacedBy(GroupGap)) {
+        FEATURES.forEachIndexed { index, (key, labelRes) ->
+          OpticonCard(shape = groupRowShape(index, FEATURES.size), padding = 0.dp) {
+            CountRow(
+              label = stringResource(labelRes),
+              count = numberFormat.format(byFeature[key] ?: 0),
+            )
+          }
         }
       }
     }
 
-    // 全是 0 时这一屏就只剩三个 0，得有一句话说清"为什么是 0、下一步看哪里"。
-    if (grand == 0) {
-      item {
-        GroupTitle(stringResource(R.string.stats_empty_title))
-        OpticonCard {
-          Text(
-            text = stringResource(R.string.stats_empty_body),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        }
-      }
-    } else {
-      item {
-        OpticonCard(padding = 0.dp) {
-          Text(
-            text = stringResource(R.string.stats_note),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-          )
-        }
-      }
+    item {
+      ScreenNote(
+        if (at == 0L || byFeature.values.none { it > 0 }) stringResource(R.string.stats_empty_body)
+        else stringResource(R.string.stats_at, timeHm(at)),
+      )
     }
   }
 }
 
-/** 固定三行、固定顺序：数字一变行不变，扫一眼就知道谁没动。 */
 private val FEATURES = listOf(
   "自适应" to R.string.tab_crop,
   "动态取色" to R.string.tab_mono,
@@ -114,43 +73,23 @@ private val FEATURES = listOf(
 )
 
 @Composable
-private fun featureColor(index: Int): Color {
-  val scheme = MaterialTheme.colorScheme
-  return when (index % 3) {
-    0 -> scheme.primary
-    1 -> scheme.tertiary
-    else -> scheme.secondary
-  }
-}
-
-@Composable
-private fun CountRow(label: String, count: Int, color: Color) {
+private fun CountRow(label: String, count: String) {
   Row(
-    modifier = Modifier.fillMaxWidth(),
+    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Spacer(
-      modifier = Modifier.size(10.dp).clip(CircleShape).background(color),
-    )
-    Spacer(modifier = Modifier.width(10.dp))
     Text(
       text = label,
-      style = MaterialTheme.typography.bodyMedium,
+      style = MaterialTheme.typography.titleMedium,
       color = MaterialTheme.colorScheme.onSurface,
       modifier = Modifier.weight(1f),
     )
-    Spacer(modifier = Modifier.width(10.dp))
     Text(
-      text = "$count",
-      style = MaterialTheme.typography.titleMedium,
+      text = stringResource(R.string.stats_count, count),
+      style = MaterialTheme.typography.titleLarge,
       fontWeight = FontWeight.SemiBold,
-      color = if (count > 0) color else MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    Spacer(modifier = Modifier.width(4.dp))
-    Text(
-      text = stringResource(R.string.stats_times),
-      style = MaterialTheme.typography.labelMedium,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      color = MaterialTheme.colorScheme.primary,
     )
   }
 }
@@ -179,6 +118,3 @@ private fun totalsByFeature(snapshot: String?): Map<String, Int> {
   }
   return out
 }
-
-private fun timeText(at: Long): String =
-  SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(at))

@@ -12,7 +12,6 @@ import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.InvertColors
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -30,15 +29,14 @@ import androidx.compose.ui.unit.dp
 import com.iamcanincan.opticon.R
 import com.iamcanincan.opticon.runtime.ModulePrefs
 import com.iamcanincan.opticon.ui.GroupGap
-import com.iamcanincan.opticon.ui.GroupTitle
 import com.iamcanincan.opticon.ui.IconTile
 import com.iamcanincan.opticon.ui.MenuRow
 import com.iamcanincan.opticon.ui.OpticonCard
 import com.iamcanincan.opticon.ui.clearIconCache
 import com.iamcanincan.opticon.ui.restartOtherProcesses
 import com.iamcanincan.opticon.ui.restartSystemUi
-import com.iamcanincan.opticon.ui.PageRole
 import com.iamcanincan.opticon.ui.ScreenList
+import com.iamcanincan.opticon.ui.ScreenNote
 import com.iamcanincan.opticon.ui.SubPage
 import com.iamcanincan.opticon.ui.groupRowShape
 
@@ -92,10 +90,6 @@ internal fun FeaturesScreen(onNotify: (String) -> Unit) {
   }
 
   ScreenList {
-    item { PageRole(stringResource(R.string.features_role)) }
-
-    item { GroupTitle(stringResource(R.string.features_group)) }
-
     item {
       Column(verticalArrangement = Arrangement.spacedBy(GroupGap)) {
         val rows =
@@ -135,16 +129,17 @@ internal fun FeaturesScreen(onNotify: (String) -> Unit) {
       MenuRow(
         icon = Icons.Default.PowerSettingsNew,
         title = stringResource(if (allOn) R.string.features_all_off else R.string.features_all_on),
-        subtitle = stringResource(R.string.features_all_hint),
         shape = groupRowShape(0, 1),
         onClick = {
           val target = !allOn
           crop = target
           mono = target
           notify = target
-          write(ModulePrefs.KEY_CIRCLE_ENABLED, target)
-          write(ModulePrefs.KEY_MONO_INVERT, target)
-          write(ModulePrefs.KEY_NOTIFY_ENABLED, target)
+          prefs.edit()
+            .putBoolean(ModulePrefs.KEY_CIRCLE_ENABLED, target)
+            .putBoolean(ModulePrefs.KEY_MONO_INVERT, target)
+            .putBoolean(ModulePrefs.KEY_NOTIFY_ENABLED, target)
+            .apply()
           apply()
         },
         // 中性底：上面三个开关"开着"就是主色方块，这个按钮再上主色会被读成第四个开着的东西。
@@ -153,21 +148,7 @@ internal fun FeaturesScreen(onNotify: (String) -> Unit) {
       )
     }
 
-    // 这一页只有四行，剩下的空白用一条真正有用的说明补上：开关多久生效（主页那两条讲的是
-    // "数字从哪来"和"为什么没变化"，这里答的是"点了之后什么时候起作用"）。
-    item { GroupTitle(stringResource(R.string.features_note_group)) }
-
-    item {
-      MenuRow(
-        icon = Icons.Default.Schedule,
-        title = stringResource(R.string.features_effect_title),
-        subtitle = stringResource(R.string.features_effect_body),
-        shape = groupRowShape(0, 1),
-        onClick = {},
-        tile = true,
-        showChevron = false,
-      )
-    }
+    item { ScreenNote(stringResource(R.string.features_effect_body)) }
   }
 }
 

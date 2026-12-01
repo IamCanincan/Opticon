@@ -10,12 +10,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.ContentCopy
@@ -35,10 +39,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,9 +55,14 @@ import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.iamcanincan.opticon.R
+import com.iamcanincan.opticon.ui.ButtonGap
 import com.iamcanincan.opticon.ui.clearIconCache
 import com.iamcanincan.opticon.ui.restartOtherProcesses
 import com.iamcanincan.opticon.ui.restartSystemUi
@@ -68,7 +73,6 @@ import com.iamcanincan.opticon.ui.HeroCard
 import com.iamcanincan.opticon.ui.IconTile
 import com.iamcanincan.opticon.ui.MenuRow
 import com.iamcanincan.opticon.ui.OpticonCard
-import com.iamcanincan.opticon.ui.PageRole
 import com.iamcanincan.opticon.ui.ScreenList
 import com.iamcanincan.opticon.ui.SubPage
 import com.iamcanincan.opticon.ui.groupRowShape
@@ -85,12 +89,6 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun ModuleScreen(onOpen: (SubPage) -> Unit) {
   ScreenList {
-    item { PageRole(stringResource(R.string.settings_role)) }
-
-    item { StatusCard() }
-
-    item { GroupTitle(stringResource(R.string.settings_group)) }
-
     item {
       Column(verticalArrangement = Arrangement.spacedBy(GroupGap)) {
         val rows =
@@ -136,9 +134,14 @@ internal fun ScopeScreen(onNotify: (String) -> Unit) {
 @Composable
 internal fun SetupScreen(onNotify: (String) -> Unit) {
   ScreenList {
+    item { StatusCard() }
     item { StepsGroup() }
-    item { GroupTitle(stringResource(R.string.section_verify)) }
-    item { VerifyCard(onNotify) }
+    item {
+      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        GroupTitle(stringResource(R.string.section_verify))
+        VerifyCard(onNotify)
+      }
+    }
   }
 }
 
@@ -269,7 +272,6 @@ private fun ScopeGroup(onNotify: (String) -> Unit) {
         ),
     verticalArrangement = Arrangement.spacedBy(GroupGap),
   ) {
-    // 说明 + N 行 + 底部分段按钮合成"一组"：圆角按组内的位置算，不是各自一张独立卡。
     val count = visible.size + 2
     OpticonCard(shape = groupRowShape(0, count), border = null, padding = 0.dp) {
       Text(
@@ -279,31 +281,62 @@ private fun ScopeGroup(onNotify: (String) -> Unit) {
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
       )
     }
-    visible.forEachIndexed { index, item ->
-      ScopeRow(item, onNotify, groupRowShape(index + 1, count))
-    }
-    // 用**左右分段按钮**而不是一个"展开 / 收起"的文字按钮：
-    // 这两个视图是**并列的两档**（常用 / 全部），分段控件一看就知道能左右切；
-    // 文字按钮的文案还会随状态变（"展开其余 5 项" ↔ "收起"），不如两档常驻清楚。
-    OpticonCard(shape = groupRowShape(count - 1, count), border = null, padding = 0.dp) {
-      SingleChoiceSegmentedButtonRow(
+    OpticonCard(shape = groupRowShape(1, count), border = null, padding = 0.dp) {
+      Row(
         modifier = Modifier
           .fillMaxWidth()
-          .padding(horizontal = 16.dp, vertical = 12.dp),
+          .padding(horizontal = 16.dp, vertical = 12.dp)
+          .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(ButtonGap),
       ) {
-        SegmentedButton(
+        ScopeFilterButton(
+          label = stringResource(R.string.scope_segment_essential),
           selected = !expanded,
           onClick = { expanded = false },
-          shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-          label = { Text(stringResource(R.string.scope_segment_essential)) },
+          shape = RoundedCornerShape(topStart = 28.dp, topEnd = 8.dp, bottomEnd = 8.dp, bottomStart = 28.dp),
+          modifier = Modifier.weight(1f),
         )
-        SegmentedButton(
+        ScopeFilterButton(
+          label = stringResource(R.string.scope_segment_all),
           selected = expanded,
           onClick = { expanded = true },
-          shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-          label = { Text(stringResource(R.string.scope_segment_all)) },
+          shape = RoundedCornerShape(topStart = 8.dp, topEnd = 28.dp, bottomEnd = 28.dp, bottomStart = 8.dp),
+          modifier = Modifier.weight(1f),
         )
       }
+    }
+    visible.forEachIndexed { index, item ->
+      ScopeRow(item, onNotify, groupRowShape(index + 2, count))
+    }
+  }
+}
+
+@Composable
+private fun ScopeFilterButton(
+  label: String,
+  selected: Boolean,
+  onClick: () -> Unit,
+  shape: RoundedCornerShape,
+  modifier: Modifier = Modifier,
+) {
+  val scheme = MaterialTheme.colorScheme
+  Surface(
+    selected = selected,
+    onClick = onClick,
+    modifier = modifier.semantics { role = Role.RadioButton },
+    shape = shape,
+    color = if (selected) scheme.secondaryContainer else scheme.surfaceContainerHighest,
+    contentColor = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+  ) {
+    Row(
+      modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+      horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      if (selected) {
+        Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+      }
+      Text(label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
     }
   }
 }
@@ -366,20 +399,25 @@ private fun ScopeRow(
         Row(verticalAlignment = Alignment.CenterVertically) {
           Text(
             text = stringResource(item.titleRes),
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
           )
-          Spacer(modifier = Modifier.width(4.dp))
+          Spacer(modifier = Modifier.width(8.dp))
           // 整行可点复制包名；这枚小图标只作提示，语义由 row 的 onClickLabel 承担。
-          Icon(
-            imageVector = Icons.Default.ContentCopy,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(14.dp),
-          )
+          Surface(
+            shape = MaterialTheme.shapes.extraSmall,
+            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+          ) {
+            Icon(
+              imageVector = Icons.Default.ContentCopy,
+              contentDescription = null,
+              modifier = Modifier.padding(6.dp).size(14.dp),
+            )
+          }
         }
         // 包名单独一行小字：标题给友好名，真正的在框架里勾哪个看这一行（整行可点复制）。
         Text(
@@ -507,8 +545,8 @@ private fun ToolsCard(onNotify: (String) -> Unit) {
   val cacheSent = stringResource(R.string.cache_sent)
   val restartSent = stringResource(R.string.restart_sent)
 
-  Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
-    OpticonCard {
+  Column(verticalArrangement = Arrangement.spacedBy(GroupGap)) {
+    OpticonCard(shape = groupRowShape(0, 2)) {
       Row(verticalAlignment = Alignment.CenterVertically) {
         IconTile(
           icon = Icons.Default.CleaningServices,
@@ -556,7 +594,7 @@ private fun ToolsCard(onNotify: (String) -> Unit) {
       }
     }
 
-    OpticonCard {
+    OpticonCard(shape = groupRowShape(1, 2)) {
       Row(verticalAlignment = Alignment.CenterVertically) {
         IconTile(
           icon = Icons.Default.RestartAlt,
@@ -579,25 +617,24 @@ private fun ToolsCard(onNotify: (String) -> Unit) {
       )
 
       Spacer(modifier = Modifier.height(16.dp))
-      Row(modifier = Modifier.fillMaxWidth()) {
-        OutlinedButton(
+      Column(verticalArrangement = Arrangement.spacedBy(ButtonGap)) {
+        FilledTonalButton(
           onClick = {
             restartSystemUi(context)
             onNotify(restartSent)
           },
-          modifier = Modifier.weight(1f),
-          shape = MaterialTheme.shapes.large,
+          modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+          shape = groupRowShape(0, 2),
         ) {
           Text(text = stringResource(R.string.action_restart_systemui))
         }
-        Spacer(modifier = Modifier.width(10.dp))
-        OutlinedButton(
+        FilledTonalButton(
           onClick = {
             restartOtherProcesses(context)
             onNotify(restartSent)
           },
-          modifier = Modifier.weight(1f),
-          shape = MaterialTheme.shapes.large,
+          modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+          shape = groupRowShape(1, 2),
         ) {
           Text(text = stringResource(R.string.action_restart_others))
         }

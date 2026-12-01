@@ -98,9 +98,8 @@ internal val FloatingNavSpace = 96.dp
  */
 internal val LocalNavSpace = compositionLocalOf { FloatingNavSpace }
 
-/** 页面说明行的统一写法：四页都用它，别各自写一份间距和字号。 */
 @Composable
-internal fun PageRole(text: String) {
+internal fun ScreenNote(text: String) {
   Text(
     text = text,
     style = MaterialTheme.typography.bodySmall,
@@ -131,6 +130,7 @@ internal fun GroupTitle(text: String) {
 
 /** 分组列表的行间距：**相近但不贴在一起**（2026-11-07 主人）。 */
 internal val GroupGap = 2.dp
+internal val ButtonGap = 6.dp
 
 /**
  * 一级页的入口行：图标 + 标题/副标题 + 可选尾随 + 右箭头。点进去是对应的二级页。
@@ -146,7 +146,7 @@ internal val GroupGap = 2.dp
 internal fun MenuRow(
   icon: ImageVector,
   title: String,
-  subtitle: String,
+  subtitle: String? = null,
   shape: androidx.compose.ui.graphics.Shape,
   onClick: () -> Unit,
   iconTint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -186,11 +186,13 @@ internal fun MenuRow(
           style = MaterialTheme.typography.titleMedium,
           color = scheme.onSurface,
         )
-        Text(
-          text = subtitle,
-          style = MaterialTheme.typography.bodyMedium,
-          color = scheme.onSurfaceVariant,
-        )
+        if (subtitle != null) {
+          Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = scheme.onSurfaceVariant,
+          )
+        }
       }
       if (trailing != null) {
         Spacer(modifier = Modifier.width(10.dp))
@@ -522,55 +524,31 @@ internal fun HeroCard(
  *
  * 主色 container + 反色图标方块 + 标题 + **整宽说明** + 同语义水印。
  * 为什么不直接用 [HeroCard]：HeroCard 的正文和标题挤在同一个 Row 里，正文会被右侧控件压窄；
- * 功能说明比模块状态长（单色那条尤其），必须让正文占满整宽。这里保留 HeroCard 的色彩与水印语言，
- * 只把正文放到下一行 —— 三个功能页因此长得一模一样。
  *
  * ⚠ 卡上**没有开关**：每个功能的开关只有「功能」页那一行一处（单一入口）。
  */
 @Composable
 internal fun FeatureInfoCard(
   icon: ImageVector,
-  title: String,
   body: String,
 ) {
   val scheme = MaterialTheme.colorScheme
-  OpticonCard(
-    containerColor = scheme.primaryContainer,
-    contentColor = scheme.onPrimaryContainer,
-    padding = 0.dp,
-  ) {
-    Box(modifier = Modifier.clip(MaterialTheme.shapes.extraLarge)) {
-      Icon(
-        imageVector = icon,
-        contentDescription = null,
-        tint = scheme.onPrimaryContainer.copy(alpha = 0.10f),
-        modifier =
-          Modifier.size(132.dp)
-            .align(Alignment.CenterEnd)
-            .offset(x = 30.dp),
+  OpticonCard {
+    Row(
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      IconTile(
+        icon = icon,
+        containerColor = scheme.primaryContainer,
+        contentColor = scheme.onPrimaryContainer,
       )
-      Column(modifier = Modifier.padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          IconTile(
-            icon = icon,
-            containerColor = scheme.onPrimaryContainer,
-            contentColor = scheme.primaryContainer,
-          )
-          Spacer(modifier = Modifier.width(14.dp))
-          Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            color = scheme.onPrimaryContainer,
-            modifier = Modifier.weight(1f),
-          )
-        }
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
-          text = body,
-          style = MaterialTheme.typography.bodyMedium,
-          color = scheme.onPrimaryContainer.copy(alpha = 0.82f),
-        )
-      }
+      Text(
+        text = body,
+        style = MaterialTheme.typography.bodyMedium,
+        color = scheme.onSurfaceVariant,
+        modifier = Modifier.weight(1f),
+      )
     }
   }
 }
@@ -608,7 +586,6 @@ internal fun SampleTile(
       style = MaterialTheme.typography.labelSmall,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
       textAlign = TextAlign.Center,
-      maxLines = 1,
     )
   }
 }

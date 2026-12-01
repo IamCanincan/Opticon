@@ -41,7 +41,6 @@ fun MonoScreen() {
     item {
       FeatureInfoCard(
         icon = Icons.Default.InvertColors,
-        title = stringResource(R.string.mono_switch_title),
         body = stringResource(R.string.mono_switch_body),
       )
     }

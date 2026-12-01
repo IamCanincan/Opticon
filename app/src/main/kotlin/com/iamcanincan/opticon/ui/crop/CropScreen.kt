@@ -53,7 +53,6 @@ fun CropScreen() {
     item {
       FeatureInfoCard(
         icon = Icons.Default.Circle,
-        title = stringResource(R.string.circle_switch_title),
         body = stringResource(R.string.circle_switch_body),
       )
     }

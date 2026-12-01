@@ -37,12 +37,9 @@
     <string name="tab_features">功能</string>
     <string name="tab_stats">统计</string>
     <string name="tab_settings" tools:ignore="DuplicateStrings">设置</string>
-    <string name="stats_title">各功能处理次数</string>
-    <string name="stats_empty">还没有收到上报</string>
-    <string name="stats_empty_title">还没有计数</string>
-    <string name="stats_empty_body">被注入的进程每处理 20 次才回报一次。先在桌面划一划、随手开几个应用，数字就会自己出来；一直是 0 的话，去「作用域」看看对应的进程有没有勾上，再点一次「运维操作」。</string>
-    <string name="stats_at">上次更新 %1$s（由被注入的进程上报）</string>
-    <string name="stats_times">次</string>
+    <string name="stats_empty_body">暂未收到处理记录。使用桌面或打开应用后再查看。</string>
+    <string name="stats_at">上次上报 %1$s</string>
+    <string name="stats_count">%1$s 次</string>
     <string name="home_features">功能状态</string>
     <string name="home_sub_crop">适配老式图标与快捷方式</string>
     <string name="home_sub_mono">自动生成主题图标的单色层</string>
@@ -53,32 +50,21 @@
     <string name="home_state_stale">上次上报 %1$s · 共 %2$d 次</string>
     <string name="home_state_chip">%1$d 项开启</string>
     <string name="home_count">%1$d 次</string>
-    <string name="home_tip_stale_body">图标未刷新时，可在「设置 → 运维操作」中清理图标缓存。</string>
-    <string name="home_total_none">桌面、系统界面这些进程每处理 20 次回报一次，稍等就有数字。</string>
-    <string name="features_role">三个功能的开关；每个功能的说明与效果从主页那一行进去</string>
-    <string name="features_group">三个功能</string>
-    <string name="settings_group">配置与关于</string>
+    <string name="home_total_none">暂未收到处理记录</string>
     <string name="features_all_on">全部开启</string>
     <string name="features_all_off">全部关闭</string>
-    <string name="features_all_hint">三个功能一起开 / 关；排查时先全关最省事。</string>
-    <string name="features_note_group">开关什么时候生效</string>
-    <string name="features_effect_title">自动刷新</string>
-    <string name="features_effect_body">更改模块开关会清理桌面缓存并重启相关进程。切换桌面的「主题图标」时，图标会在桌面进程内重画。</string>
-    <string name="settings_scope_sub">会画应用图标的进程清单（在框架管理器中勾选）</string>
+    <string name="features_effect_body">更改开关会清理桌面图标缓存并重启相关进程。</string>
+    <string name="settings_scope_sub">查看框架管理器需要勾选的应用</string>
     <string name="settings_setup_title">启用与验证</string>
-    <string name="settings_setup_sub">四步启用、一条 adb 命令验证</string>
+    <string name="settings_setup_sub">启用步骤和验证命令</string>
     <string name="settings_tools_sub">清除桌面缓存、重启相关进程</string>
     <string name="settings_about_sub">版本、功能范围与检查更新</string>
     <string name="action_back">返回</string>
-    <string name="stats_role">这台机器上各功能各处理了多少次</string>
-    <string name="settings_role">作用域、启用验证、运维与关于</string>
-    <string name="stats_note">这些数字在说什么：自适应 = 把多少个非自适应（老式）图标做成了自适应图标；动态取色 = 我们替应用生成单色层的张数；单色通知 = 把彩色通知小图标改成黑白剪影的次数（应用本来就给黑白的算在内）。某一行一直不动，就看一眼「作用域」里那个进程勾没勾。</string>
 
     <!-- ============ 「自适应」页 ============ -->
 
 
     <!-- 自适应的说明卡（开关在「功能」页那一行） -->
-    <string name="circle_switch_title">@string/tab_crop</string>
     <string name="circle_switch_body">将老式应用图标和快捷方式转成自适应图标。保留原图比例，最终轮廓跟随桌面的「图标形状」设置。</string>
     <!-- 开关切换后的 Snackbar：桌面有预渲染缓存，需说明清除缓存后才会生效 -->
 
@@ -88,7 +74,7 @@
 
     <!-- 作用域分组 -->
     <string name="section_scope">作用域</string>
-    <string name="scope_hint">图标自适应与单色合成都发生在这些进程中；解析应用图标的进程需识别模块写入的标记。作用域不固定：显示应用图标的应用均可在框架管理器中勾选；未勾选的进程显示原图标（不会被包装 / 合成），不会出错。</string>
+    <string name="scope_hint">在框架管理器中勾选需要优化图标的进程。未勾选的进程继续显示原图标。点按列表项可复制包名。</string>
 
     <!-- 作用域标签（3 种，多个作用域共享同一档位）-->
     <string name="scope_tag_required">必选</string>
@@ -182,11 +168,10 @@
         单色遮罩极性修正。这条和自适应是**两个独立开关**：它管的是 Android 16 强制取色下
         桌面替「未适配」应用现场生成的那张单色遮罩，和形状无关。2026-10-26 起单色独立成页。
     -->
-    <string name="mono_switch_title">@string/tab_mono</string>
     <string name="mono_switch_body">在 Android 16 强制动态取色下，为未提供单色层的应用生成极性正确的单色剪影。在「功能」页关闭后由桌面自身算法处理，该类图标的明暗关系可能反转。</string>
     <!-- 单色页的示意卡：左=原图标（浅底深形），右=剪影（深形为墨，洞交给桌面主题盘） -->
     <string name="mono_effect_title">单色层示意</string>
-    <string name="mono_effect_body">未提供单色层的应用由模块生成剪影，而且极性按原图定：浅底深形与深底浅形都交出「主体为墨」的一张 —— 主体（字形或图案）留下，其余交给桌面主题盘显示。</string>
+    <string name="mono_effect_body">浅底深形与深底浅形都会保留字形或图案作为剪影，由桌面按主题着色。</string>
     <string name="mono_sample_original_title">原图标</string>
     <string name="mono_sample_original_detail">浅底深形</string>
     <string name="mono_sample_silhouette_title">剪影</string>
@@ -218,7 +203,7 @@
     <string name="action_open_repo">在 GitHub 上查看</string>
     <string name="update_checking">检查中…</string>
     <string name="update_go_download">打开发布页</string>
-    <string name="update_disclaimer">打开应用时会自动检查一次更新，也可点下方按钮手动检查：优先直连 GitHub，失败后使用公共镜像。这是本应用唯一的网络行为，不包含统计或上报。</string>
+    <string name="update_disclaimer">检查更新时优先连接 GitHub，连接失败后使用公共镜像。</string>
 
     <!-- 更新结果（由 UpdateChecker.Result 翻译成 UpdateState.Done.message）-->
     <string name="update_result_newer">发现新版本 %1$s（当前 %2$s）。</string>
@@ -236,27 +221,25 @@
 
     <!-- 隐私：这块信息之前只写在 README 里，界面上也该有一份 -->
     <string name="privacy_title">网络访问与数据上报</string>
-    <string name="privacy_body">打开应用时会自动检查一次更新（也可在「关于」页手动检查）；只在检查更新时建立网络连接，不包含后台轮询、统计上报或广告。注入进程内的挂钩代码不进行网络访问。</string>
+    <string name="privacy_body">应用启动时自动检查一次更新，也可手动检查。网络访问仅用于检查更新。应用没有后台轮询、统计上报或广告，注入进程中的挂钩也不会联网。</string>
 
     <!-- 关于（分区标题直接复用底栏的 tab_about，免得两处文案不一致被判重复）-->
     <string name="about_version">版本 %1$s · MIT 许可</string>
     <!-- Opti = 优化，con = icon。**三件事**都落在"图标"上（形状、强制取色的剪影、通知里的小图），别写成互不相干的几块功能 -->
-    <string name="about_body">源码与文档见 GitHub。Opticon 的三个功能：自适应（老式图标做成自适应图标）、动态取色（强制取色下未适配应用的单色剪影）、单色通知（通知栏小图标）。</string>
 
     <!-- ============ 「单色通知」页 ============ -->
 
-    <string name="notify_switch_title">@string/tab_notify</string>
-    <string name="notify_switch_body">系统会把通知小图标统一着色，没做单色适配的应用会被画成一块认不出是谁的灰白块；这一路按应用图标生成可辨识的剪影换上去。设置即时生效；关掉后不再处理任何通知。</string>
+    <string name="notify_switch_body">从应用图标生成剪影，替换难以辨认的通知小图标。开关即时生效。</string>
     <!-- 通知页示意卡：左=灰白色块，右=修复后的可辨识图标 -->
     <string name="notify_effect_title">通知小图标示意</string>
-    <string name="notify_effect_body">部分通知的小图标在内容区显示为灰白色块；模块按应用图标生成可辨识的剪影。状态栏那排图标与它同源，由系统只取透明度统一着色，所以看不出颜色差别。</string>
+    <string name="notify_effect_body">在通知内容区查看剪影效果。状态栏使用同一图标，由系统统一着色。</string>
     <string name="notify_sample_before_detail">灰白色块</string>
     <string name="notify_sample_after_title">修复后</string>
     <string name="notify_sample_after_detail">可辨识图标</string>
 
     <string name="notify_scope_title">单色通知仅需系统界面</string>
-    <string name="notify_scope_body">通知图标由系统界面（com.android.systemui）绘制，因此该功能仅需注入该进程；为其他进程配置作用域不影响此项。若未生效，请在框架的模块详情页重新应用作用域并重启设备。</string>
+    <string name="notify_scope_body">在框架管理器中勾选系统界面（com.android.systemui）。若未生效，重新应用作用域并重启设备。</string>
 
     <string name="notify_verify_title">验证方法</string>
-    <string name="notify_verify_body">展开通知栏，检查内容区的小图标：原为灰白色块者，现应可辨识所属应用。状态栏图标由系统统一着色，不适用此判断。\n\n日志确认：出现 patched &lt;包名&gt; 2-&gt;1 表示替换成功；下方命令可复制。</string>
+    <string name="notify_verify_body">展开通知栏，确认原本的灰白色块已变成可辨识的剪影。日志出现 patched &lt;包名&gt; 2-&gt;1 表示替换成功。</string>
 </resources>

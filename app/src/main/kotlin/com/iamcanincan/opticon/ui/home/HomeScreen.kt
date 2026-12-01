@@ -1,20 +1,16 @@
 package com.iamcanincan.opticon.ui.home
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.InvertColors
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -59,7 +55,7 @@ internal fun HomeScreen(onOpen: (SubPage) -> Unit) {
   ScreenList {
     item {
       OpticonCard(
-        padding = 18.dp,
+        padding = 20.dp,
         containerColor = if (fresh) scheme.primaryContainer else scheme.surfaceContainerHigh,
         contentColor = if (fresh) scheme.onPrimaryContainer else scheme.onSurface,
         shape = MaterialTheme.shapes.extraLarge,
@@ -82,17 +78,10 @@ internal fun HomeScreen(onOpen: (SubPage) -> Unit) {
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.weight(1f),
           )
-          Box(
-            modifier = Modifier
-              .background(scheme.secondaryContainer, RoundedCornerShape(50))
-              .padding(horizontal = 10.dp, vertical = 4.dp),
-          ) {
-            Text(
-              text = stringResource(R.string.home_state_chip, onCount),
-              style = MaterialTheme.typography.labelMedium,
-              color = scheme.onSecondaryContainer,
-            )
-          }
+          Text(
+            text = stringResource(R.string.home_state_chip, onCount),
+            style = MaterialTheme.typography.labelLarge,
+          )
         }
         Text(
           text = when {
@@ -124,25 +113,6 @@ internal fun HomeScreen(onOpen: (SubPage) -> Unit) {
       }
     }
 
-    item {
-      Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.Top,
-      ) {
-        Icon(
-          imageVector = Icons.Default.Refresh,
-          contentDescription = null,
-          tint = scheme.onSurfaceVariant,
-          modifier = Modifier.size(20.dp),
-        )
-        Text(
-          text = stringResource(R.string.home_tip_stale_body),
-          style = MaterialTheme.typography.bodyMedium,
-          color = scheme.onSurfaceVariant,
-        )
-      }
-    }
   }
 }
 
@@ -175,10 +145,9 @@ private fun FeatureRow(
     subtitle = stringResource(spec.subtitle),
     shape = shape,
     onClick = onClick,
-    // 与功能 / 设置那些入口行同一个语言：40dp 图标方块。开着的用主色底，关着的用中性底。
     tile = true,
-    tileContainer = if (spec.on) scheme.primary else scheme.surfaceContainerHighest,
-    tileContent = if (spec.on) scheme.onPrimary else scheme.onSurfaceVariant,
+    tileContainer = if (spec.on) scheme.primaryContainer else scheme.surfaceContainerHighest,
+    tileContent = if (spec.on) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
     trailing =
       if (spec.count >= 0) {
         {

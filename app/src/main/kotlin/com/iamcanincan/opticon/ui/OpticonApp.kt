@@ -8,6 +8,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -54,17 +55,20 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -104,6 +108,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.invisibleToUser
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -158,7 +163,6 @@ private const val PAGE_COUNT = 4
 // 底栏几何照搬 KeyLens 的 webui：药丸 6dp 内边距 + 每格 52dp + 44dp 圆形光晕 + 24dp 图标。
 // 四格在 360dp 屏上仍留边（展开文字那格约 98dp，其余 52dp，合计约 254dp）。
 private val NavPadding = 6.dp
-private val NavGap = 4.dp
 private val NavItemHeight = 52.dp
 private val NavHaloSize = 44.dp
 private val NavIconSize = 24.dp
@@ -215,8 +219,7 @@ private val NavEntries = listOf(
 @Composable
 fun OpticonApp() {
     // 页面状态交给 Pager —— 它就是「当前在第几页」的唯一真相：
-    // 切页**只走底栏**（点击或拖拽），页面本身不响应左右滑动（见 HorizontalPager 的
-    // `userScrollEnabled = false`）：滑动会和系统边缘返回手势、页面内控件抢手势。
+    // 横滑和底栏共用 Pager 状态。
     // rememberPagerState 内部是 rememberSaveable，所以转屏后仍停在原来那页。
     val pagerState = rememberPagerState(pageCount = { PAGE_COUNT })
     val scope = rememberCoroutineScope()
@@ -242,20 +245,28 @@ fun OpticonApp() {
     // 可预测返回（Android 14+ 的预测式返回手势）：手势拖动时二级页跟着手指右移，
     // 松手前能看见底下的一级页 —— 见下面 PredictiveBackHandler。
     val backProgress = remember { Animatable(0f) }
-    PredictiveBackHandler(enabled = subPage != null) { progress ->
-      try {
-        backProgress.snapTo(0f)
-        progress.collect { backProgress.snapTo(it.progress) }
-        // 手势走完 = 用户确认返回
+    var subPageBackInProgress by remember { mutableStateOf(false) }
+    suspend fun finishSubPageBack() {
+        backProgress.animateTo(1f, tween(220))
         subPage = null
-      } finally {
-        // ⚠ 必须 NonCancellable：手势被取消时这个协程已是取消态，直接调 suspend 会立刻抛
-        //   CancellationException，清理被跳过 —— 画面就卡在拖到一半的位置（主人报过「卡死」）。
-        withContext(NonCancellable) {
-          // 中途撤销就把位移收回去；已完成时页面已经换了，这一步只是复位。
-          backProgress.animateTo(0f)
+    }
+    suspend fun resetSubPageBack() = withContext(NonCancellable) {
+        if (subPage == null) backProgress.snapTo(0f)
+        else backProgress.animateTo(0f)
+        subPageBackInProgress = false
+    }
+    PredictiveBackHandler(enabled = subPage != null) { progress ->
+        if (subPageBackInProgress || subPage == null) {
+            progress.collect { }
+            return@PredictiveBackHandler
         }
-      }
+        subPageBackInProgress = true
+        try {
+            progress.collect { backProgress.snapTo(it.progress) }
+            finishSubPageBack()
+        } finally {
+            resetSubPageBack()
+        }
     }
     // 一级页的返回顺序（2026-11-08 主人：「别的三个页面返回应先返回主页」）：
     // 二级页 → 它所属的一级页（上面那条）→ **主页** → 才退出应用。
@@ -270,7 +281,6 @@ fun OpticonApp() {
     // 真机上就是"抽搐"（2026-11-08 主人报的）。
     var previewing by remember { mutableStateOf(false) }
     val nearHome by remember { derivedStateOf { rootBack.value > 0.45f } }
-    val nearParent by remember { derivedStateOf { backProgress.value > 0.45f } }
     PredictiveBackHandler(enabled = subPage == null && pagerState.currentPage != TAB_HOME) { progress ->
       var finished = false
       try {
@@ -340,8 +350,6 @@ fun OpticonApp() {
             else -> R.string.tab_settings
         }
     )
-    val pageTitle = subPage?.let { stringResource(it.titleRes) } ?: rootTitle
-    val compactBar = landscape || subPage != null
     val showNav = navVisible && subPage == null
 
     // 首次打开就把默认配置落盘。放在外壳而不是各页面里：一开始打开的是「主页」，而模块侧有
@@ -409,109 +417,28 @@ fun OpticonApp() {
             MaterialTheme.colorScheme.background,
         )
     )
+    val onOpenRepo: () -> Unit = {
+        if (!openExternalUrl(uriHandler, REPO_URL)) notify(openLinkFailed)
+    }
     Box(modifier = Modifier.fillMaxSize().background(pageBackground)) {
         Scaffold(
-            modifier = if (subPage != null) {
-                Modifier
-            } else {
-                Modifier
-                    .nestedScroll(scrollBehavior.nestedScrollConnection)
-                    .nestedScroll(navScrollConnection)
-            },
+            modifier = Modifier
+                .nestedScroll(scrollBehavior.nestedScrollConnection)
+                .nestedScroll(navScrollConnection)
+                .semantics { if (subPage != null) hideFromAccessibility() },
             containerColor = Color.Transparent,
             topBar = {
-                val barColors = TopAppBarDefaults.topAppBarColors(
-                    // 与渐变顶端同色：顶栏不透明，滚动内容不会从标题后面透出来；
-                    // 颜色与 Box 渐变的第一个色标一致，视觉上仍是一整块。
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                val isHome = pagerState.currentPage == TAB_HOME
+                val onBack: (() -> Unit)? = if (isHome) null else {
+                    { scope.launch { pagerState.animateScrollToPage(TAB_HOME) } }
+                }
+                OpticonTopBar(
+                    barTitle = if (nearHome) stringResource(R.string.tab_home) else rootTitle,
+                    showBrand = isHome || nearHome,
+                    onBack = onBack,
+                    onOpenRepo = onOpenRepo,
+                    scrollBehavior = if (landscape) null else scrollBehavior,
                 )
-                val titleSlot: @Composable () -> Unit = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (subPage == null && (pagerState.currentPage == TAB_HOME || nearHome)) {
-                            BrandMark()
-                            Spacer(Modifier.width(12.dp))
-                        }
-                        Column {
-                            // 两套返回用同一套阈值：拖过半就换成"要回去的那一页"的标题。
-                            val barTitle = when {
-                                subPage != null && nearParent -> rootTitle
-                                subPage == null && nearHome -> stringResource(R.string.tab_home)
-                                else -> pageTitle
-                            }
-                            AnimatedContent(
-                                targetState = barTitle,
-                                transitionSpec = { fadeIn() togetherWith fadeOut() },
-                                label = "pageTitle",
-                            ) { title ->
-                                Text(
-                                    text = title,
-                                    style =
-                                        if (compactBar) MaterialTheme.typography.titleLarge
-                                        else MaterialTheme.typography.headlineMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.semantics { heading() },
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
-                }
-                val navIcon: @Composable () -> Unit = {
-                    // 返回的**入口**也要统一（2026-11-08 主人：「还有返回不统一」）：
-                    // 二级页有返回箭头，可是功能 / 统计 / 设置按返回也会回主页，却看不到箭头。
-                    // 现在凡"退得回去"的页面都画箭头：二级页 → 它的一级页；其它一级页 → 主页。
-                    val canGoBack = subPage != null || pagerState.currentPage != TAB_HOME
-                    if (canGoBack) {
-                        IconButton(
-                            onClick = {
-                                if (subPage != null) {
-                                    subPage = null
-                                } else {
-                                    scope.launch { pagerState.animateScrollToPage(TAB_HOME) }
-                                }
-                            }
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.action_back),
-                            )
-                        }
-                    }
-                }
-                val barActions: @Composable RowScope.() -> Unit = {
-                    // ⚠ 走 openExternalUrl 而不是直接 `uriHandler.openUri`：没有浏览器的
-                    //   设备上后者会抛 IllegalArgumentException 把应用带崩（见该函数说明）。
-                    //   失败必须说出来 —— 按下去什么都不发生比崩溃更难查。
-                    IconButton(
-                        onClick = {
-                            if (!openExternalUrl(uriHandler, REPO_URL)) notify(openLinkFailed)
-                        }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Code,
-                            contentDescription = stringResource(R.string.action_open_repo),
-                        )
-                    }
-                }
-
-                if (compactBar) {
-                    TopAppBar(
-                        colors = barColors,
-                        title = titleSlot,
-                        navigationIcon = navIcon,
-                        actions = barActions,
-                    )
-                } else {
-                    LargeFlexibleTopAppBar(
-                        colors = barColors,
-                        title = titleSlot,
-                        navigationIcon = navIcon,
-                        actions = barActions,
-                        scrollBehavior = scrollBehavior,
-                    )
-                }
             },
         ) { inner ->
             // ⚠ 这里只扣顶栏让出的空间，**不要**再减掉药丸的高度：
@@ -537,8 +464,7 @@ fun OpticonApp() {
                     HorizontalPager(
                         state = pagerState,
                         modifier = Modifier.fillMaxSize(),
-                        // 只能由底栏切页：页面横向滑动会和系统边缘返回手势抢事件
-                        userScrollEnabled = false,
+                        userScrollEnabled = subPage == null && !previewing,
                     ) { page ->
                         when (page) {
                             // 四个一级页分工：主页「看」、功能「改」、统计「查」、设置「配」。
@@ -550,37 +476,50 @@ fun OpticonApp() {
                     }
                 }
 
-                val sub = subPage
-                if (sub != null) {
-                    // 二级页没有底栏 → 列表不该再为药丸留 96dp（见 Common.kt 的 LocalNavSpace）。
-                    // ⚠ 只包这一层：一级页虽然还组合在下面，返回时它的留白与滚动位置都不跳。
-                    CompositionLocalProvider(LocalNavSpace provides 0.dp) {
-                        // 二级页盖在一级页上：拖动时按手势进度右移，底下一级页露出来。
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .graphicsLayer {
-                                    // 只做位移、**不淡出**：半透明会透出底下那页、叠影发花
-                                    //（主人一级页那条报过「返回时是透明的」，二级页这条原来
-                                    //  也一直是半透明）。两条返回现在都是不透明的整块滑动。
-                                    translationX = size.width * backProgress.value
+            }
+        }
+
+        val sub = subPage
+        if (sub != null) {
+            Scaffold(
+                modifier = Modifier.fillMaxSize()
+                    .graphicsLayer { translationX = size.width * backProgress.value }
+                    .background(pageBackground),
+                containerColor = Color.Transparent,
+                topBar = {
+                    OpticonTopBar(
+                        barTitle = stringResource(sub.titleRes),
+                        showBrand = false,
+                        onBack = {
+                            if (!subPageBackInProgress) {
+                                subPageBackInProgress = true
+                                scope.launch {
+                                    try {
+                                        finishSubPageBack()
+                                    } finally {
+                                        resetSubPageBack()
+                                    }
                                 }
-                                // 与一级页那条用同一道渐变：两条返回动画除了"底下是谁"以外完全同构。
-                                .background(pageBackground)
-                        ) {
-                            when (sub) {
-                                SubPage.CROP -> CropScreen()
-                                SubPage.MONO -> MonoScreen()
-                                SubPage.NOTIFY -> NotifyScreen(onNotify = notify)
-                                SubPage.SCOPE -> ScopeScreen(onNotify = notify)
-                                SubPage.SETUP -> SetupScreen(onNotify = notify)
-                                SubPage.TOOLS -> ToolsScreen(onNotify = notify)
-                                SubPage.ABOUT -> AboutScreen(
-                                    state = updateState,
-                                    onCheck = checkUpdate,
-                                    onNotify = notify,
-                                )
                             }
+                        },
+                        onOpenRepo = onOpenRepo,
+                    )
+                },
+            ) { inner ->
+                CompositionLocalProvider(LocalNavSpace provides 0.dp) {
+                    Box(Modifier.padding(inner)) {
+                        when (sub) {
+                            SubPage.CROP -> CropScreen()
+                            SubPage.MONO -> MonoScreen()
+                            SubPage.NOTIFY -> NotifyScreen(onNotify = notify)
+                            SubPage.SCOPE -> ScopeScreen(onNotify = notify)
+                            SubPage.SETUP -> SetupScreen(onNotify = notify)
+                            SubPage.TOOLS -> ToolsScreen(onNotify = notify)
+                            SubPage.ABOUT -> AboutScreen(
+                                state = updateState,
+                                onCheck = checkUpdate,
+                                onNotify = notify,
+                            )
                         }
                     }
                 }
@@ -629,7 +568,7 @@ fun OpticonApp() {
                 title = { Text(stringResource(R.string.update_prompt_title)) },
                 text = { Text(promptMessage) },
                 confirmButton = {
-                    TextButton(
+                    Button(
                         onClick = {
                             updatePromptMessage = null
                             updatePromptUrl = null
@@ -640,7 +579,7 @@ fun OpticonApp() {
                     }
                 },
                 dismissButton = {
-                    TextButton(
+                    FilledTonalButton(
                         onClick = {
                             updatePromptMessage = null
                             updatePromptUrl = null
@@ -660,6 +599,98 @@ fun OpticonApp() {
  * 加它的理由：整页是卡片叠卡片，顶栏只有一行字，视觉上没有任何"这是 Opticon"的锚点。
  * 2026-11-08 主人「oi logo 稍微画大点」：34dp → **40dp**，字形占圆的比例不变（仍是 1.5×）。
  */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun OpticonTopBar(
+    barTitle: String,
+    showBrand: Boolean,
+    onBack: (() -> Unit)?,
+    onOpenRepo: () -> Unit,
+    scrollBehavior: TopAppBarScrollBehavior? = null,
+) {
+    val barColors = TopAppBarDefaults.topAppBarColors(
+        // 与渐变顶端同色：顶栏不透明，滚动内容不会从标题后面透出来；
+        // 颜色与 Box 渐变的第一个色标一致，视觉上仍是一整块。
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    )
+    val titleSlot: @Composable () -> Unit = {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (showBrand) {
+                BrandMark()
+                Spacer(Modifier.width(12.dp))
+            }
+            Column {
+                AnimatedContent(
+                    targetState = barTitle,
+                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    label = "pageTitle",
+                ) { title ->
+                    Text(
+                        text = title,
+                        style =
+                            if (scrollBehavior == null) MaterialTheme.typography.titleLarge
+                            else MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.semantics { heading() },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+    val navIcon: @Composable () -> Unit = {
+        if (onBack != null) {
+            FilledTonalIconButton(
+                onClick = onBack,
+                shape = MaterialTheme.shapes.medium,
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.action_back),
+                )
+            }
+        }
+    }
+    val barActions: @Composable RowScope.() -> Unit = {
+        FilledTonalIconButton(
+            onClick = onOpenRepo,
+            shape = MaterialTheme.shapes.medium,
+            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            ),
+        ) {
+            Icon(
+                imageVector = Icons.Default.Code,
+                contentDescription = stringResource(R.string.action_open_repo),
+            )
+        }
+    }
+
+    if (scrollBehavior == null) {
+        TopAppBar(
+            colors = barColors,
+            title = titleSlot,
+            navigationIcon = navIcon,
+            actions = barActions,
+        )
+    } else {
+        LargeFlexibleTopAppBar(
+            colors = barColors,
+            title = titleSlot,
+            navigationIcon = navIcon,
+            actions = barActions,
+            scrollBehavior = scrollBehavior,
+        )
+    }
+}
+
 @Composable
 private fun BrandMark() {
   OpticonMark(size = 40.dp)
@@ -719,7 +750,7 @@ private fun FloatingNavBar(
     var navWidthPx by remember { mutableIntStateOf(0) }
     // 每格实测宽度（onGloballyPositioned 写入），用于把手指 x 换算成最近的一格
     val itemWidths = remember { IntArray(entries.size) }
-    val gapPx = with(density) { NavGap.toPx() }
+    val gapPx = with(density) { ButtonGap.toPx() }
 
     fun nearestIndex(x: Float): Int {
         var edge = 0f
@@ -829,7 +860,7 @@ private fun FloatingNavBar(
                             dragging = false
                         }
                     },
-                horizontalArrangement = Arrangement.spacedBy(NavGap),
+                horizontalArrangement = Arrangement.spacedBy(ButtonGap),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 entries.forEachIndexed { i, entry ->
@@ -921,10 +952,10 @@ private fun NavItem(
 
     val containerColor by animateColorAsState(
         targetValue = when {
-            isSource -> scheme.secondaryContainer.copy(alpha = 0.42f)
-            isTarget -> scheme.primary.copy(alpha = 0.12f)
+            isSource -> scheme.surfaceContainerHighest
+            isTarget -> scheme.primaryContainer
             isSelected -> scheme.secondaryContainer
-            else -> Color.Transparent
+            else -> scheme.surfaceContainerHighest
         },
         animationSpec = motion.defaultEffectsSpec(),
         label = "navItemContainer",
@@ -940,7 +971,7 @@ private fun NavItem(
     )
     val contentColor by animateColorAsState(
         targetValue = when {
-            isTarget -> scheme.primary
+            isTarget -> scheme.onPrimaryContainer
             isSelected -> scheme.onSecondaryContainer
             else -> scheme.onSurfaceVariant
         },
